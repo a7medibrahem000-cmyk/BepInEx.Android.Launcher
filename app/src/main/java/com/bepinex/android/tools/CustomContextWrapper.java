@@ -26,7 +26,7 @@ public class CustomContextWrapper extends ContextWrapper {
     }
 
     public CustomContextWrapper(Context gameContext, Context fusionContext, Application application) {
-        super(gameContext);
+        super(displayAware(gameContext, fusionContext));
         this.gameContext = gameContext;
         this.fusionContext = fusionContext;
         if (application != null) {
@@ -41,6 +41,24 @@ public class CustomContextWrapper extends ContextWrapper {
         // this prevents the game from resolving its own libraries
         // that way we can override them properly with our own versions
         this.getApplicationInfo().nativeLibraryDir = "";
+    }
+
+    /**
+     * The game context is created for the game's package and has no display attached,
+     * so PhoneWindow/DecorContext throws "display must not be null" on Android 10
+     * when Unity calls getDecorView() from UnityPlayer's constructor.
+     * Rebase it on the host (launcher) display so the activity has one.
+     */
+    private static Context displayAware(Context game, Context host) {
+        try {
+            android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager)
+                    host.getSystemService(Context.DISPLAY_SERVICE);
+            android.view.Display display = dm != null
+                    ? dm.getDisplay(android.view.Display.DEFAULT_DISPLAY) : null;
+            if (display != null) return game.createDisplayContext(display);
+        } catch (Throwable ignored) {
+        }
+        return game;
     }
 
     public Context getOriginalActivity() {
