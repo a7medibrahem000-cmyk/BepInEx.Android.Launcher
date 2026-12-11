@@ -173,11 +173,7 @@ public final class GameRuntime {
                     oldTheme.set(activity, theme);
                 }
                 InstrumentationHooks.applyTargetOrientation(activity);
-                if (target.hasExtra(InstrumentationHooks.EXTRA_NEXT_CONFIG)) {
-                    ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-                    Context loadingTheme = new ContextThemeWrapper(fusionBase, androidx.appcompat.R.style.Theme_AppCompat);
-                    decor.addView(LayoutInflater.from(loadingTheme).inflate(R.layout.loading_view, decor, false));
-                }
+                
             } catch (Exception e) {
                 throw new IllegalStateException("Cannot prepare activity", e);
             }
