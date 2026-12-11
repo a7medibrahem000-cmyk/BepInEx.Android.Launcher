@@ -26,7 +26,7 @@ public class CustomContextWrapper extends ContextWrapper {
     }
 
     public CustomContextWrapper(Context gameContext, Context fusionContext, Application application) {
-        super(displayAware(gameContext, fusionContext));
+        super(gameContext);
         this.gameContext = gameContext;
         this.fusionContext = fusionContext;
         if (application != null) {
@@ -41,49 +41,6 @@ public class CustomContextWrapper extends ContextWrapper {
         // this prevents the game from resolving its own libraries
         // that way we can override them properly with our own versions
         this.getApplicationInfo().nativeLibraryDir = "";
-    }
-
-    /**
-     * The game context is created for the game's package and has no display attached,
-     * so PhoneWindow/DecorContext throws "display must not be null" on Android 10
-     * when Unity calls getDecorView() from UnityPlayer's constructor.
-     * Rebase it on the host (launcher) display so the activity has one.
-     */
-    private static Context displayAware(Context game, Context host) {
-        try {
-            android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager)
-                    host.getSystemService(Context.DISPLAY_SERVICE);
-            android.view.Display display = dm != null
-                    ? dm.getDisplay(android.view.Display.DEFAULT_DISPLAY) : null;
-            if (display != null) return game.createDisplayContext(display);
-        } catch (Throwable ignored) {
-        }
-        return game;
-    }
-
-    /**
-     * Android 10's DecorContext does context.createDisplayContext(activity.getDisplay()),
-     * and this wrapper's base (the game package context) has no display, which makes
-     * Unity's UnityPlayer constructor throw "display must not be null".
-     * Always answer with the host (launcher) display instead.
-     */
-    @Override
-    public Display getDisplay() {
-        Context host = fusionContext;
-        if (host != null) {
-            try {
-                Display display = host.getDisplay();
-                if (display != null) return display;
-            } catch (Throwable ignored) {
-            }
-        }
-        try {
-            android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager)
-                    getSystemService(Context.DISPLAY_SERVICE);
-            if (dm != null) return dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
-        } catch (Throwable ignored) {
-        }
-        return null;
     }
 
     public Context getOriginalActivity() {
@@ -194,8 +151,20 @@ public class CustomContextWrapper extends ContextWrapper {
 
     @Override
     public Display getDisplay() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return this.fusionContext.getDisplay();
+        // Android 10 needs a real display here: DecorContext calls
+        // context.createDisplayContext(activity.getDisplay()) and throws
+        // "display must not be null" when it is null (Unity's UnityPlayer does this
+        // in its constructor), so never answer null.
+        try {
+            Display display = this.fusionContext.getDisplay();
+            if (display != null) return display;
+        } catch (Throwable ignored) {
+        }
+        try {
+            android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager)
+                    this.fusionContext.getSystemService(Context.DISPLAY_SERVICE);
+            if (dm != null) return dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        } catch (Throwable ignored) {
         }
         return null;
     }
