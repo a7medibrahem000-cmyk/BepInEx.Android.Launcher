@@ -61,6 +61,31 @@ public class CustomContextWrapper extends ContextWrapper {
         return game;
     }
 
+    /**
+     * Android 10's DecorContext does context.createDisplayContext(activity.getDisplay()),
+     * and this wrapper's base (the game package context) has no display, which makes
+     * Unity's UnityPlayer constructor throw "display must not be null".
+     * Always answer with the host (launcher) display instead.
+     */
+    @Override
+    public Display getDisplay() {
+        Context host = fusionContext;
+        if (host != null) {
+            try {
+                Display display = host.getDisplay();
+                if (display != null) return display;
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager)
+                    getSystemService(Context.DISPLAY_SERVICE);
+            if (dm != null) return dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     public Context getOriginalActivity() {
         return fusionContext;
     }
